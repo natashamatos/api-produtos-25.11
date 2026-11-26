@@ -10,28 +10,36 @@ const Carrinho = (() => {
     }
 
     function normalizar_item(item = {}) {
-        const estoque = Math.max(0, Math.trunc(numero(item.estoque ?? item.quantidade_img, ESTOQUE_DESCONHECIDO)));
+        // Aceita também os nomes usados por versões anteriores do carrinho.
+        const estoque = Math.max(0, Math.trunc(numero(
+            item.estoque ?? item.quantidade_img ?? item.disponivel,
+            ESTOQUE_DESCONHECIDO
+        )));
 
         return {
-            id: Math.trunc(numero(item.id)),
-            nome: String(item.nome || "Produto"),
-            preco: numero(item.preco),
-            categoria: String(item.categoria || ""),
-            imagem: String(item.imagem || item.caminho_img || ""),
+            id: Math.trunc(numero(item.id ?? item.produto_id ?? item.productId)),
+            nome: String(item.nome ?? item.name ?? "Produto"),
+            preco: numero(item.preco ?? item.price),
+            categoria: String(item.categoria ?? item.category ?? ""),
+            imagem: String(item.imagem ?? item.caminho_img ?? item.image ?? ""),
             estoque,
-            quantidade: Math.max(1, Math.trunc(numero(item.quantidade, 1)))
+            quantidade: Math.max(1, Math.trunc(numero(item.quantidade ?? item.quantity, 1)))
         };
     }
 
     function ler() {
         try {
             const bruto = JSON.parse(localStorage.getItem(CHAVE) || "[]");
+            // Algumas versões antigas gravavam os itens dentro de uma propriedade.
+            const itens = Array.isArray(bruto)
+                ? bruto
+                : Array.isArray(bruto?.itens)
+                    ? bruto.itens
+                    : Array.isArray(bruto?.produtos)
+                        ? bruto.produtos
+                        : [];
 
-            if (!Array.isArray(bruto)) {
-                return [];
-            }
-
-            return bruto
+            return itens
                 .map(normalizar_item)
                 .filter((item) => item.id > 0 && item.quantidade > 0);
         } catch {
@@ -61,6 +69,10 @@ const Carrinho = (() => {
             novoItem.estoque,
             existente ? existente.estoque : novoItem.estoque
         );
+
+        if (novoItem.id < 1) {
+            return { ok: false, motivo: "produto_invalido" };
+        }
 
         if (estoque < 1) {
             return { ok: false, motivo: "sem_estoque", disponivel: 0 };
